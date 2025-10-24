@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مغامرة الحقائب للأطفال</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Cairo', sans-serif; }
+  body { 
+    background: linear-gradient(135deg, #ffeaa7, #fab1a0); 
+    min-height:100vh; 
+    display:flex; 
+    flex-direction:column; 
+    align-items:center; 
+    padding:1rem;
+    position: relative;
+  }
+
+  /* الشعار */
+  .logo {
+    position: absolute;
+    top: 10px;
+    right: 20px;
+    width: 120px;
+    height: auto;
+  }
+
+  /* اسم المديرة */
+  .director {
+    position: absolute;
+    bottom: 10px;
+    left: 20px;
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: #2d3436;
+  }
+
+  h1 { text-align:center; font-size:2rem; color:#2d3436; margin-bottom:1rem; text-shadow:1px 1px #fff; }
+  .score { margin-bottom:1rem; font-size:1.2rem; font-weight:bold; color:#2d3436; }
+
+  .cards-container { display:flex; flex-wrap:wrap; gap:15px; justify-content:center; margin-bottom:2rem; }
+  
+  /* تصميم البطاقات */
+  .card { 
+    background: linear-gradient(135deg, #6c5ce7, #00b894); 
+    padding:15px 20px; 
+    border-radius:20px; 
+    box-shadow:0 8px 15px rgba(0,0,0,0.2); 
+    cursor:grab; 
+    min-width:150px; 
+    text-align:center; 
+    font-weight:bold; 
+    color:#fff; 
+    font-size:1rem;
+    transition: transform 0.3s, box-shadow 0.3s;
+  }
+  .card:hover { transform: scale(1.05); box-shadow:0 12px 20px rgba(0,0,0,0.3); }
+  .card:active { transform: scale(1.08); cursor:grabbing; }
+
+  .dropzones { display:flex; gap:20px; justify-content:center; width:100%; max-width:700px; margin-bottom:1rem; }
+  .zone { flex:1; min-height:140px; background:#fff; border:3px dashed #0984e3; border-radius:20px; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; font-weight:bold; font-size:1.2rem; color:#0984e3; padding:10px; transition: background 0.3s, color 0.3s;}
+  .zone.correct { background:#55efc4; color:#2d3436; border-color:#00b894; }
+  .zone.wrong { background:#ff7675; color:#2d3436; border-color:#d63031; }
+
+  .message { margin-top:1rem; font-size:1.5rem; font-weight:bold; color:#2d3436; min-height:50px; text-align:center; display:flex; align-items:center; justify-content:center; gap:10px; }
+  button { margin-top:1rem; padding:0.5rem 1rem; border:none; border-radius:12px; background:#6c5ce7; color:#fff; cursor:pointer; font-weight:bold; font-size:1rem; }
+  button:hover { background:#341f97; }
+
+  .emoji { font-size:2rem; animation: bounce 0.5s; }
+  @keyframes bounce {
+    0% { transform: scale(0); }
+    50% { transform: scale(1.3); }
+    100% { transform: scale(1); }
+  }
+</style>
+</head>
+<body>
+
+<!-- شعار المدرسة -->
+<img src="pictures/logo.png" alt="شعار المدرسة" class="logo">
+
+<h1>مغامرة الحقائب للأطفال 🎒</h1>
+<div class="score">النقاط: <span id="score">0</span></div>
+
+<div class="cards-container" id="cards-container"></div>
+
+<div class="dropzones">
+  <div class="zone" id="correct-zone">✅ عبارات صحيحة</div>
+  <div class="zone" id="wrong-zone">❌ عبارات خاطئة</div>
+</div>
+
+<div class="message" id="message"></div>
+
+<button onclick="restartGame()">إعادة اللعب 🔄</button>
+
+<!-- الأصوات -->
+<audio id="correct-sound" src="sounds/clap.mp3"></audio>
+<audio id="wrong-sound" src="sounds/wrong.mp3"></audio>
+
+<!-- اسم المديرة -->
+<div class="director">مديرة المدرسة: ليلى الكيومي</div>
+
+<script>
+const phrases = [
+  {text:"الحقيبة الخفيفة جيدة", correct:true},
+  {text:"حمل حقيبة ثقيلة على كتف واحد صح", correct:false},
+  {text:"الكتب الثقيلة توضع قرب الظهر", correct:true},
+  {text:"يمكن وضع كل الألعاب في الحقيبة", correct:false},
+  {text:"الحزام العريض مريح للكتف", correct:true},
+  {text:"لا فرق بين الحزام الرفيع والعريض", correct:false},
+  {text:"الطفل يجب أن يحمل حقيبته بطريقة صحيحة", correct:true},
+  {text:"وضع الطعام الثقيل في الحقيبة جيد", correct:false},
+];
+
+let score = 0;
+const cardsContainer = document.getElementById('cards-container');
+const correctZone = document.getElementById('correct-zone');
+const wrongZone = document.getElementById('wrong-zone');
+const scoreEl = document.getElementById('score');
+const messageEl = document.getElementById('message');
+const correctSound = document.getElementById('correct-sound');
+const wrongSound = document.getElementById('wrong-sound');
+
+function shuffle(array){ return array.sort(() => Math.random() - 0.5); }
+
+function createCards(){
+  cardsContainer.innerHTML = '';
+  const shuffled = shuffle([...phrases]);
+  shuffled.forEach((p)=>{
+    const card = document.createElement('div');
+    card.classList.add('card');
+    card.textContent = p.text;
+    card.dataset.correct = p.correct;
+    card.draggable = true;
+    card.addEventListener('dragstart', dragStart);
+    cardsContainer.appendChild(card);
+  });
+}
+
+function dragStart(e){
+  e.dataTransfer.setData('text/plain', e.target.dataset.correct);
+  e.dataTransfer.setData('text-id', e.target.textContent);
+}
+
+function handleDrop(e, zone){
+  e.preventDefault();
+  const correct = e.dataTransfer.getData('text/plain') === 'true';
+  const text = e.dataTransfer.getData('text-id');
+  const card = [...document.querySelectorAll('.card')].find(c=>c.textContent===text);
+
+  if(zone.id==='correct-zone'){
+    if(correct){
+      score += 10;
+      scoreEl.textContent = score;
+      zone.appendChild(card);
+      showMessage('أحسنت! العبارة صحيحة 🎉', '👏');
+      playSound(correctSound);
+    } else {
+      showMessage('خطأ! حاول مرة أخرى 😅', '❌');
+      playSound(wrongSound);
+    }
+  } else {
+    if(!correct){
+      score += 10;
+      scoreEl.textContent = score;
+      zone.appendChild(card);
+      showMessage('أحسنت! العبارة خاطئة 🎉', '👍');
+      playSound(correctSound);
+    } else {
+      showMessage('خطأ! حاول مرة أخرى 😅', '❌');
+      playSound(wrongSound);
+    }
+  }
+}
+
+function showMessage(msg, emoji){
+  messageEl.innerHTML = msg + ' <span class="emoji">'+emoji+'</span>';
+  setTimeout(()=>{ messageEl.textContent=''; },8000); // 8 ثواني
+}
+
+function playSound(audio){
+  audio.pause();
+  audio.currentTime = 0;
+  audio.play();
+  setTimeout(()=>{
+    audio.pause();
+    audio.currentTime=0;       
+  }, 8000);
+}
+
+function allowDrop(e){ e.preventDefault(); }
+
+function restartGame(){
+  score=0;
+  scoreEl.textContent=score;
+  messageEl.textContent='';
+  createCards();
+}
+
+correctZone.addEventListener('dragover', allowDrop);
+correctZone.addEventListener('drop', e=>handleDrop(e, correctZone));
+wrongZone.addEventListener('dragover', allowDrop);
+wrongZone.addEventListener('drop', e=>handleDrop(e, wrongZone));
+
+createCards();
+</script>
+
+</body>
+</html>
